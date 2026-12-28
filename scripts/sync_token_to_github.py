@@ -60,6 +60,8 @@ import sys
 AUTH_CANDIDATES_WIN = [
     os.path.join(os.environ.get("LOCALAPPDATA", ""), "CodeBuddyExtension", "Data", "Public", "auth", "workbuddy-desktop.info"),
     os.path.join(os.environ.get("APPDATA", ""), "CodeBuddyExtension", "Data", "Public", "auth", "workbuddy-desktop.info"),
+    os.path.join(os.environ.get("LOCALAPPDATA", ""), "CodeBuddyExtension", "Data", "Public", "auth", "workbuddy-desktop-ai.info"),
+    os.path.join(os.environ.get("APPDATA", ""), "CodeBuddyExtension", "Data", "Public", "auth", "workbuddy-desktop-ai.info"),
 ]
 
 # 本机可能提供 5.6.2+ 信封解密能力的模块所在目录（按优先级）
@@ -95,13 +97,33 @@ def find_auth_file():
     return None
 
 
-def _decryptor():
-    """尝试加载提供 decrypt_access_token_field 的模块（本机签到 skill）。
+def _decryptor(session=None):
+    """获取 5.6.2+ 加密信封解密器。
 
-    返回 (module, 目录)；找不到返回 (None, None)。
-    本仓库**不自带**解密实现 —— 该能力需要读取客户端进程内存中的密钥，
-    不适合随公开仓库分发；因此这里只做「本机已有则复用」的软依赖。
+    优先级：
+      1) 内置调用同目录 signin_growth.py 的客户端运行时接口（调用本机 WorkBuddy.exe
+         Electron 原生存储绑定解密，零第三方依赖、无需预装其他签到插件）；
+      2) 兜底复用本机已安装的 WorkBuddy 签到 skill。
     """
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    if os.path.isfile(os.path.join(script_dir, "signin_growth.py")):
+        if script_dir not in sys.path:
+            sys.path.insert(0, script_dir)
+        try:
+            sg = importlib.import_module("signin_growth")
+            edition = sg._session_edition(session or {})
+            exe = sg.find_workbuddy_runtime(edition)
+
+            class _BuiltinDecryptor:
+                @staticmethod
+                def decrypt_access_token_field(raw):
+                    rep = sg._run_auth_helper(exe, {"operation": "decrypt", "value": raw})
+                    return rep["accessToken"]
+
+            return _BuiltinDecryptor, f"内置 WorkBuddy 运行时 ({os.path.basename(exe)})"
+        except Exception:
+            pass
+
     for d in SKILL_DIRS:
         if not os.path.isfile(os.path.join(d, "workbuddy_checkin.py")):
             continue
@@ -140,8 +162,9 @@ def load_credential(path):
     两个 token 都可能为 None（加密且无法解密时）。
     """
     with open(path, "r", encoding="utf-8") as f:
-        auth = json.load(f).get("auth", {})
-    mod, mod_dir = _decryptor()
+        sess = json.load(f)
+    auth = sess.get("auth", {})
+    mod, mod_dir = _decryptor(sess)
     rt, rt_note = _resolve_field(auth.get("refreshToken"), mod, "refreshToken")
     at, at_note = _resolve_field(auth.get("accessToken"), mod, "accessToken")
     domain = auth.get("domain") or "www.codebuddy.cn"

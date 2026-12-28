@@ -64,8 +64,27 @@ def find_auth_file():
     return None
 
 
-def _decryptor():
-    """尝试加载提供 decrypt_access_token_field 的模块（本机签到 skill）。"""
+def _decryptor(session=None):
+    """获取 5.6.2+ 加密信封解密器（优先内置 WorkBuddy 运行时，零外部依赖）。"""
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    if os.path.isfile(os.path.join(script_dir, "signin_growth.py")):
+        if script_dir not in sys.path:
+            sys.path.insert(0, script_dir)
+        try:
+            sg = importlib.import_module("signin_growth")
+            edition = sg._session_edition(session or {})
+            exe = sg.find_workbuddy_runtime(edition)
+
+            class _BuiltinDecryptor:
+                @staticmethod
+                def decrypt_access_token_field(raw):
+                    rep = sg._run_auth_helper(exe, {"operation": "decrypt", "value": raw})
+                    return rep["accessToken"]
+
+            return _BuiltinDecryptor
+        except Exception:
+            pass
+
     for d in SKILL_DIRS:
         if not os.path.isfile(os.path.join(d, "workbuddy_checkin.py")):
             continue
@@ -164,7 +183,8 @@ def main():
         sys.exit(1)
 
     with open(path, "r", encoding="utf-8") as f:
-        auth = json.load(f).get("auth", {})
+        sess = json.load(f)
+    auth = sess.get("auth", {})
 
     domain = auth.get("domain") or "www.codebuddy.cn"
 
@@ -181,7 +201,7 @@ def main():
     else:
         field, secret_name, label = "refreshToken", "WB_REFRESH_TOKEN", "长效令牌"
 
-    value, note = _resolve_field(auth.get(field), _decryptor(), field)
+    value, note = _resolve_field(auth.get(field), _decryptor(sess), field)
     print("字段状态：%s" % note)
 
     if not value:

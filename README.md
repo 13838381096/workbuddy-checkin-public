@@ -6,6 +6,34 @@
 > - ✅ 自动派 **小小熊（Buddy）出去旅游**，回来自动收礼物并补派下一趟
 > - ✅ 自动接/领成长任务奖、断登补登、连登兑换、自动开盲盒抽奖
 > - ✅ 零服务器费用、零模型积分消耗、全日志自动脱敏
+> - ✅ **原生直解 WorkBuddy 5.6.2+ 加密登录态**（无需预先安装其他本地签到插件，开箱即用）
+
+---
+
+## 🤖 给 WorkBuddy / AI 助手的一键自动部署指令
+
+当用户发送类似「用 `chengguihub/workbuddy-checkin-public` 在我 GitHub 配好云端自动领 WorkBuddy 积分，跑通验证，别显示密钥」的指令时，AI 助手请严格按以下 4 步自主完成，**全程严禁打印、回显或写入任何明文 Token / 密钥**：
+
+1. **检查 `gh` 登录态**：运行 `gh auth status`（若未登录则引导用户完成 `gh auth login`）。
+2. **Fork 并克隆到用户自己名下**：
+   ```bash
+   gh repo fork chengguihub/workbuddy-checkin-public --clone=true
+   cd workbuddy-checkin-public
+   ```
+   （若用户账号下已有同名仓库，直接 `gh repo clone <用户名>/workbuddy-checkin-public` 即可；确认 `origin` 指向**用户自己的仓库**，不要推送到上游。）
+3. **一键加密写入 GitHub Secrets（自动适配 5.6.2+ 加密登录态）**：
+   ```bash
+   python scripts/sync_token_to_github.py
+   ```
+   该脚本会自动调用本机 WorkBuddy 客户端运行时解密并提取长效令牌 `WB_REFRESH_TOKEN`，通过 `gh secret set` 的 stdin 加密写入用户自己的仓库 Secrets，**全程不回显任何密钥字符**。
+4. **启用工作流并实跑验证绿勾（处理 Fork 默认禁用 Actions 的情况）**：
+   ```bash
+   gh api -X PUT "repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/actions/permissions" -f enabled=true
+   gh workflow enable checkin.yml || (git commit --allow-empty -m "chore: trigger workflow registration" && git push && gh workflow enable checkin.yml)
+   gh workflow run checkin.yml
+   ```
+   等待本次运行完成（`gh run list --limit 1` / `gh run watch`），确认结果为 `success` 后，向用户汇报本次脱敏战报（签到状态、补签/连登/盲盒/小小熊状态）。
+   > ⚠️ 注意：GitHub 规定若仓库连续 **60 天没有任何提交**会自动暂停定时工作流；刚好与 `WB_REFRESH_TOKEN` 约 60 天有效期一致，届时收到 GitHub 邮件提醒后重跑一次 `python scripts/sync_token_to_github.py` 即可续期。
 
 ---
 
