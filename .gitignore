@@ -53,3 +53,5 @@ desktop.ini
 # ---- 备份 ----
 _backup_*/
 *.bak
+
+scripts/accounts/

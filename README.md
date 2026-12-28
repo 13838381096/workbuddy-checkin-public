@@ -1,3 +1,14 @@
+# 🐻 WorkBuddy 云端满血自动领积分 · GitHub Actions 版（签到 + 小小熊旅游 + 开盲盒）
+
+> **满血升级说明**：本仓库在 [`tslshuli/workbuddy-checkin-public`](https://github.com/tslshuli/workbuddy-checkin-public)（MIT）基础上，集成了 [`88lin/workbuddy-auto-signin`](https://github.com/88lin/workbuddy-auto-signin)（MIT）成长中心能力。
+> 只需配置唯一一个长效通行证 Secret `WB_REFRESH_TOKEN`，**关电脑、关软件照样每约 4 小时自动运行一次**：
+> - ✅ 每日自动领 **100 签到积分**
+> - ✅ 自动派 **小小熊（Buddy）出去旅游**，回来自动收礼物并补派下一趟
+> - ✅ 自动接/领成长任务奖、断登补登、连登兑换、自动开盲盒抽奖
+> - ✅ 零服务器费用、零模型积分消耗、全日志自动脱敏
+
+---
+
 # WorkBuddy 每日自动签到 · GitHub Actions 版
 
 用 GitHub Actions 定时完成 WorkBuddy「Buddy 加油站」每日签到。**接口直签，无需常驻本机、无需开机、无需 GUI**。
